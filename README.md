@@ -10,28 +10,33 @@ Verified Vault extends [Agent Vault](https://github.com/aselolee99/agent-vault)
    agent is registered in the Concordium Agent Registry (CIS-8004) and whose
    badge verifies: owner accountable, status `Active`, agent card hash pinned
    on-chain.
-2. **Agent Registry + ERC-8004 agent card** — the vault agent is *to be*
-   registered (owner signature needed), its card anchored on-chain, and its
-   NEAR identity linked via CIS-8 (External Key Registry) where the contract
-   accepts it. The card template + SHA-256 pinning helper are ready
-   (`packages/agent-card/`, current pin `8d67b6cd…`); on-chain CIS-8
-   acceptance is still untested — see `docs/CIS8-NEAR-BINDING.md`.
-3. **x402 payments with sponsored fees** — the agent pays for APIs/data with
-   x402 on Concordium testnet; a self-hosted facilitator sponsors the CCD
-   fee, so the agent never needs to hold CCD. Seller + buyer code is ready
-   (`packages/x402/`); the live pay → settle round-trip is still untested
-   — it needs faucet-funded testnet accounts (see
-   `docs/X402-FACILITATOR.md`).
+2. **Agent Registry + ERC-8004 agent card** — the vault agent is
+   **registered on testnet as token 1945** (owner signature 7 Dec 2026),
+   status `Active`, its card anchored on-chain (pin `77c3191d…`, badge
+   extension embedded, `badge_valid: true`). Its NEAR identity is linked
+   declaratively in the card via CIS-8 (`packages/cis8/` canonical bytes +
+   proof ready; on-chain CIS-8 acceptance is still untested — the binding
+   needs a raw Ed25519 signature from the NEAR key, see
+   `docs/CIS8-NEAR-BINDING.md`).
+3. **x402 payments** — the agent pays for APIs/data with x402 on
+   Concordium testnet (`packages/x402/`): seller serves a 402 (exact
+   scheme, 1000 microCCD), and a payment of exactly 1000 microCCD settled
+   on-chain 7 Dec 2026 (tx `19545262…`, finalized, verified against the
+   402). Facilitator-sponsored fees are implemented in the self-hosted
+   facilitator code but not live-tested (needs a funded sponsor key; the
+   public FIZZL facilitator was checked dead) — see
+   `docs/X402-FACILITATOR.md`.
 4. **Audit trail** — every spend decision records the badge-check verdict
    next to the NEAR transaction (EU AI Act-style record keeping).
 
 **Status:** build kickoff 19 Nov 2026. Testnet only; no mainnet funds.
 Checkpoint 1: 22 Nov 2026. Final submission: 9 Dec 2026 23:59 UTC.
-**Build complete 7 Dec 2026** (code + tests + demo verified — see
-`docs/BUILD-LOG.md`): `npm test` 26/26 green, demo scenario 3 runs with
-correct verdicts, server answers `POST /v1/spend-decision`. What is NOT
-done yet is all on-chain/user steps: agent registration, CIS-8 binding,
-live x402 payment, video, final submission.
+**Live on testnet 7 Dec 2026** (see `docs/BUILD-LOG.md`): `npm test`
+26/26 green; agent registered (token 1945, Active, badge_valid true);
+verifier `decideSpend` returns ALLOW live for the real badge; x402
+payment of 1000 microCCD settled on-chain. Honest gaps: on-chain CIS-8
+binding (declarative link only) and facilitator-sponsored fees (code
+ready, not live-tested). Demo video (2:28): `docs/demo.mp4`.
 
 ## Layout
 
