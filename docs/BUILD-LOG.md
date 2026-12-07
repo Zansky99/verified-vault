@@ -180,3 +180,11 @@ Full detail: `docs/GO-LIVE-PLAN.md`.
 - Saldo akun owner terverifikasi on-chain via node gRPC: **20.000 CCD** (faucet sudah diklaim), nonce 1.
 - Schema modul CIS-8004 diambil dari chain (module `0e574737...`, 11.501 byte, schema v3) → serialisasi lokal (SDK) atas parameter_json **cocok persis** dengan parameter_hex MCP (MATCH) — payload terverifikasi dua jalur independen.
 - Halaman sign: `docs/sign-register.html` (commit `8802fc5`), GitHub Pages aktif (main + /docs) → https://zansky99.github.io/verified-vault/sign-register.html — connect wallet → cek akun → sign & kirim. Menunggu tx hash dari user.
+
+## 2026-12-07 ~17:05 WIB — Agent REGISTERED (token 1945)
+- Tx `f725b6dbadf512a02d5319b7fa800c77c8cd4cd9102aa80b135f3e303bb137ae` (CIS-8004.register, signed in Kiwi via docs/sign-register.html) finalised.
+- Verified via Agent Registry MCP `agents_by_owner` + `check_badge`: token_id **1945**, owner `47HUuvyQYwjhVHtLE4bwtLu3FsdwETMMJft3Xv1zwJrVyUV3YE`, agent_uri = card URL, metadata_hash `e902f0f9...`, status **Active**, registered_at 2026-12-07T10:05:05Z, block 51789366.
+- Badge token address: `JyP9WmtcEYg1AaTK8QZYL` → badge id `ccd:4221332d34e1694168c2a0c0b3fd0f27/cis-2:JyP9WmtcEYg1AaTK8QZYL`.
+- Gap found by badge-check: card had no Concordium badge extension → `badge_valid: false`. Fixed with MCP `build_agent_badge` (token 1945): card now carries the A2A extension + registrations entry; stale "pending" texts updated. New pin `77c3191d3eb879d4af2fbc34b30d08f35dcbc4c95c16ccfd6dc014cd57b5de78`, card live at raw URL (hash verified).
+- Next: `CIS-8004.setAgentURI` (token 1945, metadata_hash = new pin, URI unchanged) to pin the badged card on-chain — payload built via MCP, sign page v4 live. Then re-run badge-check (expect badge_valid: true) and make the demo ALLOW path live.
+- Lesson: the sign page's external JS dep (esm.sh SDK) never loaded on the user's slow connection; page rewritten dependency-free (plain values: type 2, amount {microCcdAmount: 0n}, energy 30000n). Also the user's browser cached v1 — cache-buster `?v=N` needed per version.
