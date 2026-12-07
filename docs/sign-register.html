@@ -20,13 +20,13 @@
 <body>
 <h1>Verified Vault — Sign Registrasi Agen</h1>
 <p class="small">Halaman ini mengirim <b>satu</b> transaksi ke kontrak Agent Registry di <b>Concordium testnet</b> (CIS-8004, kontrak &lt;12802,0&gt;). Transaksi ini <b>mendaftarkan agen</b> dan <b>tidak memindahkan dana ke siapa pun</b> — biayanya cuma gas kecil dari saldo CCD testnet kamu (gratis dari faucet).</p>
-<p class="small"><b>Penting:</b> buka halaman ini di <b>Kiwi Browser</b> — browser lain tidak punya extension Concordium Wallet, jadi wallet tidak akan muncul.</p>
+<p class="small"><b>Penting:</b> buka halaman ini di <b>Kiwi Browser</b> — browser lain tidak punya extension Concordium Wallet, jadi wallet tidak akan muncul. Caranya: salin link halaman ini, buka Kiwi Browser, paste di address bar.</p>
 
 <div class="card">
   <b>Langkah 1 — Hubungkan wallet</b>
   <p class="small">Pastikan wallet di <b>Testnet</b> (tampilan hijau) sebelum connect.</p>
-  <div id="diag" class="small">Mengecek wallet…</div>
-  <button id="connectBtn">Hubungkan Wallet</button>
+  <div id="diag" class="small">Mencari wallet…</div>
+  <button id="connectBtn" disabled>Hubungkan Wallet</button>
   <button id="recheckBtn" class="secondary">Cek Ulang Wallet</button>
   <div id="accountBox" style="display:none">Akun terhubung:<div class="mono" id="account"></div><div id="accountCheck"></div></div>
 </div>
@@ -61,30 +61,44 @@ CCD dikirim: 0</div>
   var recheckBtn = document.getElementById('recheckBtn');
   var signBtn = document.getElementById('signBtn');
   var account = null;
+  var provider = null;
+  var tries = 0;
 
   function setStatus(msg, cls) { statusEl.textContent = msg; statusEl.className = cls || ''; }
 
   function detect() {
+    tries++;
     var found = !!(window.concordium && window.concordium.sendTransaction);
-    diagEl.textContent = found
-      ? 'Wallet terdeteksi di browser ini.'
-      : 'Wallet TIDAK terdeteksi di browser ini. Kalau kamu bukan di Kiwi Browser, pindah ke Kiwi Browser dulu, lalu refresh halaman ini.';
-    diagEl.className = 'small ' + (found ? 'ok' : 'err');
-    connectBtn.disabled = !found;
-    return found ? window.concordium : null;
+    if (found) {
+      provider = window.concordium;
+      diagEl.textContent = 'Wallet terdeteksi di browser ini.';
+      diagEl.className = 'small ok';
+      connectBtn.disabled = false;
+      setStatus('Wallet terdeteksi. Tap "Hubungkan Wallet".', 'ok');
+      return true;
+    }
+    diagEl.textContent = 'Mencari wallet… (percobaan ke-' + tries + '). Kalau angka ini terus naik dan wallet tidak ketemu, berarti halaman ini TIDAK dibuka di Kiwi Browser — salin link-nya, buka Kiwi Browser, paste di address bar.';
+    diagEl.className = 'small err';
+    connectBtn.disabled = true;
+    return false;
   }
 
-  var provider = detect();
-  if (provider) setStatus('Wallet terdeteksi. Tap "Hubungkan Wallet".', 'ok');
-  else setStatus('Wallet belum terdeteksi. Buka halaman ini di Kiwi Browser (yang sudah terpasang extension Concordium Wallet), lalu tap "Cek Ulang Wallet".', 'err');
+  // Poll terus: extension di Kiwi kadang inject-nya telat.
+  var poll = setInterval(function () {
+    if (detect()) clearInterval(poll);
+    if (tries >= 120) { clearInterval(poll); setStatus('Wallet tidak ketemu setelah 60 detik. Pastikan halaman ini dibuka di Kiwi Browser yang sudah terpasang extension Concordium Wallet, lalu refresh.', 'err'); }
+  }, 500);
+  detect();
+  window.addEventListener('concordium#initialized', function () { detect(); });
 
   recheckBtn.addEventListener('click', function () {
-    provider = detect();
-    if (provider) setStatus('Wallet ketemu. Tap "Hubungkan Wallet".', 'ok');
+    tries = 0;
+    if (detect()) { clearInterval(poll); }
+    else setStatus('Wallet belum ketemu. Buka halaman ini di Kiwi Browser, lalu tap "Cek Ulang Wallet" lagi.', 'err');
   });
 
   connectBtn.addEventListener('click', function () {
-    if (!provider) { provider = detect(); if (!provider) return; }
+    if (!provider) { if (!detect()) return; }
     setStatus('Meminta koneksi wallet…');
     provider.connect().then(function (acc) {
       account = acc;
