@@ -188,3 +188,10 @@ Full detail: `docs/GO-LIVE-PLAN.md`.
 - Gap found by badge-check: card had no Concordium badge extension → `badge_valid: false`. Fixed with MCP `build_agent_badge` (token 1945): card now carries the A2A extension + registrations entry; stale "pending" texts updated. New pin `77c3191d3eb879d4af2fbc34b30d08f35dcbc4c95c16ccfd6dc014cd57b5de78`, card live at raw URL (hash verified).
 - Next: `CIS-8004.setAgentURI` (token 1945, metadata_hash = new pin, URI unchanged) to pin the badged card on-chain — payload built via MCP, sign page v4 live. Then re-run badge-check (expect badge_valid: true) and make the demo ALLOW path live.
 - Lesson: the sign page's external JS dep (esm.sh SDK) never loaded on the user's slow connection; page rewritten dependency-free (plain values: type 2, amount {microCcdAmount: 0n}, energy 30000n). Also the user's browser cached v1 — cache-buster `?v=N` needed per version.
+
+## 2026-12-07 ~17:12 WIB — Badge VALID, demo ALLOW path LIVE
+- Tx setAgentURI `62e9363f76d6c806e8bc580e8832cfd51155e2836ecba6d0da04742cb18b9a7a` finalised: on-chain metadata_hash now `77c3191d...` (agent_of token 1945 confirms).
+- Badge-check initially still read the cached old card (e902...) — cache refreshed after ~3 min. Re-check 17:12 WIB: **badge_valid: true**, all 15 checks pass (on-chain found, Active, URI, card fetched, hash match, badge present + well-formed, token/owner/contracts match, verify URL present), issues: [].
+- Badge string for verifier/demo: `JyP9WmtcEYg1AaTK8QZYL` (bare token address — the REST endpoint rejects the `ccd:`-prefixed and `4221332d.../cis-2:` forms with 400).
+- Live end-to-end test via packages/verifier `decideSpend` (recipient api-provider.testnet, allowlisted): **decision ALLOW**, badge_valid true, owner 47HUuvy..., status Active, hash_matches true. Demo step 3's live path now works with the real badge.
+- Remaining: CIS-8 NEAR binding (or documented fallback), x402 facilitator/seller live round-trip, demo video ≤3 min, final Encode Club submission (dl 10 Des 06:59 WIB).
