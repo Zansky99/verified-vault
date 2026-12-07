@@ -173,3 +173,10 @@ Full detail: `docs/GO-LIVE-PLAN.md`.
 - Old NEAR repo (reference only, do NOT push here):
   https://github.com/aselolee99/agent-vault
 - This repo: https://github.com/Zansky99/verified-vault
+
+## 7 Dec 2026 ~16:30 WIB — MCP register payload + wallet sign page (near:testnet)
+- Dashboard web TIDAK menyediakan `near:testnet` (hanya `near:mainnet`, di tab Web maupun MCP) — registrasi cross-chain NEAR testnet lewat jalur MCP resmi.
+- `build_register` via MCP server (testnet): sender `47HUuvy...`, agent_uri raw GitHub card, metadata_hash `e902f0f9...` → sign-ready payload `CIS-8004.register`, kontrak `<12802,0>`, suggested energy 30000, parameter_hex `015c00...0000`. Belum ada yang di-submit on-chain (butuh sign owner).
+- Saldo akun owner terverifikasi on-chain via node gRPC: **20.000 CCD** (faucet sudah diklaim), nonce 1.
+- Schema modul CIS-8004 diambil dari chain (module `0e574737...`, 11.501 byte, schema v3) → serialisasi lokal (SDK) atas parameter_json **cocok persis** dengan parameter_hex MCP (MATCH) — payload terverifikasi dua jalur independen.
+- Halaman sign: `docs/sign-register.html` (commit `8802fc5`), GitHub Pages aktif (main + /docs) → https://zansky99.github.io/verified-vault/sign-register.html — connect wallet → cek akun → sign & kirim. Menunggu tx hash dari user.
