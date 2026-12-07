@@ -1,0 +1,1 @@
+{"description":"NEAR ↔ Concordium binding via CIS-8 External Key Registry (canonical bytes + Ed25519 proof, solana-ed25519 scheme).","license":"MIT","name":"@verified-vault/cis8","private":true,"type":"module","version":"0.1.0"}

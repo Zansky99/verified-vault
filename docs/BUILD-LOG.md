@@ -1,0 +1,175 @@
+# Verified Vault — build log
+
+Testnet only. No mainnet funds. No secrets in the repo.
+
+## 19 Nov 2026 — kickoff (existing work)
+
+- Repo scaffold: `README.md`, `LICENSE` (MIT), `.gitignore`
+  (`node_modules/`, `data/`, `.env`, `*.log`), root `package.json`
+  (workspaces `packages/*`, scripts `demo:scenario-3`, `test`, `verifier`).
+- `docs/ARCHITECTURE.md` — design, trust model, spend rules, CIS-8/x402
+  fallback strategy.
+- `packages/verifier/src/verifier.mjs` — `badgeCheck` + `decideSpend`
+  against the public Agent Registry REST endpoint (no auth, no SDK).
+- `packages/verifier/src/server.mjs` — `POST /v1/spend-decision`,
+  `GET /health` (port 8787).
+- `packages/verifier/src/audit.mjs` — append-only JSONL audit trail.
+- Testnet facts verified via the Concordium Agent Registry MCP:
+  CIS-8004 `<12802, 0>`, CIS-8 `<12801, 0>`,
+  CAIP-2 `ccd:4221332d34e1694168c2a0c0b3fd0f27`.
+
+## 21 Nov 2026 — checkpoint 1 submitted
+
+## 7 Dec 2026 — final build (all code the user can do without)
+
+Work done by two builders + coordinator verification. Everything below was
+verified on this machine (Node v24.22.1) before being called done.
+
+### Verifier demo + tests (builder A)
+
+- `docs/DEMO-SCRIPT.md` (149 lines) — 6-step demo narrative, incl. an
+  honest "what this demo does NOT prove" section.
+- `packages/verifier/demo/scenario-3.mjs` (187 lines) — 6 steps:
+  1. context; 2. allowlisted + verified → ALLOW **[SIMULATED]** (mock
+  fetchImpl, clearly labelled — no real agent is registered yet);
+  3. **main case: allowlisted-but-unverified → BLOCKED [LIVE]** — real
+  call to the registry with badge `JyP9V5dupAgxNyUmSS4CG` (token 999999
+  in `<12802,0>`, valid shape, no on-chain agent) → HTTP 200,
+  `badge_valid: false`, issue "no CIS-8004 record found for this token";
+  4. not-allowlisted → BLOCKED (mock valid badge); 5. transport error
+  → BLOCKED (`http_status: 0`); 6. audit trail read back.
+  Offline-safe: a dead endpoint yields a transport-error BLOCK, never a
+  crash. Verified: `node packages/verifier/demo/scenario-3.mjs` →
+  exit 0, "DEMO OK", 10/10 checks PASS (also via
+  `npm run demo:scenario-3`).
+- `packages/verifier/test/` (255 lines, 3 files) — `node:test`, zero
+  dependencies: `decideSpend` allowlist logic, `badgeCheck`
+  normalisation (200 valid, 404, 409, 429, transport error, non-JSON
+  bodies), audit append, and a live REST test that auto-skips without
+  network.
+- **Bug fixed in `verifier.mjs`:** HTTP 200 with a non-JSON body used to
+  crash with `TypeError` (`Cannot read properties of null (reading
+  'badge_valid')`), violating the "never throws for HTTP responses"
+  promise. Fixed with a guard → verdict
+  `{badge_valid: false, error: 'non-JSON response'}`. Reproduced before
+  the fix, covered by a new test after it. No other verifier logic
+  changed.
+- **Fact correction vs. the brief:** a valid-shaped badge with no agent
+  returns **HTTP 200 + `badge_valid: false`, not 404** (404 never occurs
+  for this case; a malformed badge string → HTTP 400). Both → BLOCK.
+  Documented in `docs/DEMO-SCRIPT.md`.
+- **Node quirk (v24.22.1 on this VM):** `node --test <directory>` fails
+  (the directory is treated as a module: `Cannot find module .../test`).
+  Glob form `node --test test/*.test.mjs` works. Root `test` script and
+  README quick start now use the glob form.
+- Server smoke-tested by the coordinator: `GET /health` → `{"ok": true}`;
+  `POST /v1/spend-decision` (live badge) → BLOCK with the correct
+  verdict, recorded in `data/audit.jsonl`.
+
+### Agent card (builder B)
+
+- `packages/agent-card/card.json` — ERC-8004/A2A template for
+  `agent2.agentvault-owner.testnet` (ed25519
+  `ed25519:GdvD32WBPbjFw1nf2ouvpw9RR3yVTn62C5V5Vq82jTMt`).
+  Badge status honestly `pending` — registration awaits the user's
+  signature.
+- `packages/agent-card/src/pin.mjs` (44 lines) — canonical JSON
+  (recursive key sort) + SHA-256 via `node:crypto`.
+- `packages/agent-card/scripts/pin.mjs` — prints the pin for the
+  example card. Verified: pin
+  `8d67b6cd7d227127a92bc4e96c17e01cc0eb36c9750d8e1f532ca9e1c2caf307`
+  (canonical 3650 bytes); shuffling card key order gives the identical
+  pin. The pin changes if the card is edited after registration.
+
+### CIS-8 NEAR binding (builder B)
+
+- `packages/cis8/src/cis8.mjs` (262 lines, zero dependencies) —
+  canonical bytes builder (format v1: domain separator
+  `CIS8-BINDING-V1` + 5 `key=value` fields), Ed25519 sign/verify
+  (`solana-ed25519` scheme) via `node:crypto`, base58 codec for NEAR
+  keys, `createBinding` helper.
+- `packages/cis8/test/cis8.test.mjs` (126 lines, 9 tests) — canonical
+  bytes deterministic + change when a field changes, parse round-trip,
+  base58 round-trip (matches the vault agent's real key), sign+verify
+  round-trip, tampered bytes/signature/wrong key fail verify. All keys
+  ephemeral in tests; no key committed.
+- `docs/CIS8-NEAR-BINDING.md` (99 lines) — honest status: format +
+  proof proven locally; **on-chain acceptance by CIS-8 testnet
+  `<12801, 0>` still UNTESTED** (needs the owner's Concordium account +
+  a signature from the NEAR agent key). Fallback: declarative link in
+  the agent card + on-chain metadata.
+
+### x402 (builder B)
+
+- `packages/x402/` — `src/facilitator.mjs` (102 lines: `GET /supported`,
+  `POST /verify`, `POST /settle`, `GET /health`),
+  `src/seller.mjs` (153 lines: `GET /data` → 402 at 0.001 CCD, exact,
+  CCD native, or 200 after verify+settle), `src/buyer.mjs` (90 lines:
+  402 → build+sign payload → retry with `X-Payment` → settlement +
+  explorer link), `src/env.mjs` (39 lines, minimal `.env` loader),
+  `.env.example` (30 lines, placeholder addresses only, no secrets),
+  `package.json` with `@x402/concordium` 2.31.0.
+- `npm install @x402/concordium@2.31.0` succeeded (registry 200, 63
+  packages); all imports verified directly (`ExactConcordiumScheme`,
+  `x402Facilitator`, `HTTPFacilitatorClient` — from `@x402/core/server`,
+  not the `@x402/core` root — `toConcordiumFacilitatorSigner`,
+  `getConcordiumGrpcUrl`, `parsePrice`). `parsePrice({amount:'1000',
+  asset:'CCD'})` → `{"amount":"1000","asset":"CCD","extra":{}}`.
+- Seller boot-tested without funds: `GET /data` → 402 with correct
+  accepts (`exact`, `ccd:4221332d34e1694168c2a0c0b3fd0f27`, `1000`
+  microCCD, `CCD`); `GET /health` → 200. Facilitator-unreachable
+  fallback works.
+- `docs/X402-FACILITATOR.md` (96 lines) — self-hosted facilitator is
+  the plan, FIZZL (`https://concordium-facilitator.onrender.com/`) is
+  the fallback; x402.org does NOT support Concordium.
+- **Not done:** the live pay → settle round-trip is **untested** — it
+  needs faucet-funded testnet sponsor + seller + buyer accounts
+  (user steps). No mainnet transaction was run; testnet only.
+
+### Repo + docs (coordinator)
+
+- `docs/GO-LIVE-PLAN.md` — submission checklist, video outline (≤ 3
+  min), user-only steps in order, testnet links.
+- `README.md` fixed: intro no longer claims the agent "is registered"
+  (it is not yet); status line records the 7 Dec build completion;
+  quick start uses root npm scripts; "What still needs the user" is now
+  the accurate 7-step list.
+- `git init` + first commit + public repo `verified-vault` (see below).
+
+## Verification summary (7 Dec 2026, coordinator-run)
+
+| Check | Result |
+|---|---|
+| `npm test` (root) | **26/26 pass, 0 fail** (17 verifier + 9 cis8, incl. 1 live badge-check) |
+| `npm run demo:scenario-3` | exit 0, "DEMO OK", 10/10 checks, step 3 LIVE |
+| Server `GET /health` + `POST /v1/spend-decision` | ok:true; live BLOCK verdict, audited |
+| `node packages/agent-card/scripts/pin.mjs` | pin `8d67b6cd…` (3650 canonical bytes) |
+| x402 SDK install + imports | OK (2.31.0); seller boot-test 402 correct |
+| Secret scan (`grep` for private keys / tokens) | clean — only env-var *names*, no values |
+
+## What still needs the user (7 Dec 2026)
+
+1. Verify identity for the Verified badge (mock identity, no passport).
+2. Install Concordium Wallet for Web + create a testnet account + faucet CCD.
+3. Sign the agent registration (CIS-8004) in the wallet.
+4. Sign the CIS-8 binding (NEAR key ↔ Concordium account).
+5. Fund x402 facilitator + seller testnet accounts, fill
+   `packages/x402/.env`, run the live pay → settle round-trip.
+6. Record the demo video (≤ 3 min).
+7. Submit the final entry to Encode Club.
+
+Full detail: `docs/GO-LIVE-PLAN.md`.
+
+## Links (testnet)
+
+- Agent Registry MCP / REST: https://agent-registry-mcp.concordium.com
+- Badge check: `GET /v1/badge-check/{badge}`
+- CIS-8004 registry: `<12802, 0>` · CIS-8 key registry: `<12801, 0>`
+- Explorer: https://testnet.ccdscan.io · https://ccdexplorer.io/testnet/
+- CCDExplorer agent registry (testnet):
+  https://ccdexplorer.io/testnet/contract/12802
+- CCDExplorer key registry (testnet):
+  https://ccdexplorer.io/testnet/contract/12801
+- Old NEAR repo (reference only, do NOT push here):
+  https://github.com/aselolee99/agent-vault
+- This repo: https://github.com/Zansky99/verified-vault

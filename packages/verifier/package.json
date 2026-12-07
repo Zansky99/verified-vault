@@ -1,0 +1,1 @@
+{"description":"Off-chain badge verifier for Verified Vault (Concordium Agent Registry CIS-8004).","license":"MIT","name":"@verified-vault/verifier","private":true,"scripts":{"demo":"node demo/scenario-3.mjs","start":"node src/server.mjs","test":"node --test test/*.test.mjs"},"type":"module","version":"0.1.0"}

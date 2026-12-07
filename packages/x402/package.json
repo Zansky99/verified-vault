@@ -1,0 +1,11 @@
+{
+  "description": "Self-facilitated x402 seller + buyer on Concordium testnet (exact scheme, CCD native).",
+  "license": "MIT",
+  "name": "@verified-vault/x402",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "dependencies": {
+    "@x402/concordium": "^2.31.0"
+  }
+}
