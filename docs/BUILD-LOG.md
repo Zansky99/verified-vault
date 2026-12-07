@@ -195,3 +195,53 @@ Full detail: `docs/GO-LIVE-PLAN.md`.
 - Badge string for verifier/demo: `JyP9WmtcEYg1AaTK8QZYL` (bare token address — the REST endpoint rejects the `ccd:`-prefixed and `4221332d.../cis-2:` forms with 400).
 - Live end-to-end test via packages/verifier `decideSpend` (recipient api-provider.testnet, allowlisted): **decision ALLOW**, badge_valid true, owner 47HUuvy..., status Active, hash_matches true. Demo step 3's live path now works with the real badge.
 - Remaining: CIS-8 NEAR binding (or documented fallback), x402 facilitator/seller live round-trip, demo video ≤3 min, final Encode Club submission (dl 10 Des 06:59 WIB).
+
+## 2026-12-07 ~17:20 WIB — x402 live round-trip: BLOCKED (no testnet accounts; no settlement tx)
+- Attempted full self-hosted round-trip (facilitator 4021 + seller 4020 + buyer).
+- Generated 3 fresh ed25519 keypairs locally (facilitator/sponsor, seller, buyer);
+  private keys in `packages/x402/.env` (gitignored, mode 600). SDK sanity check passed:
+  `buildBasicAccountSigner` builds for all three, ed25519 sign/verify round-trip OK.
+  Public keys (for credential deployment later):
+  - facilitator: `ba95f46fae60443ef04f7bc45545c033684738bde28ba36b3e5aeecc6cdede31`
+  - seller:      `d07e2e9a67f654fe2f90c8f7248942d7169843c9962775df94a1d7ab9916dc69`
+  - buyer:       `ef0a1e7dfe88cc8d1c13214df64850571199ed8d441ec8357b3b8a3d86b72589`
+- Blocker 1 — no accounts exist to fund. A Concordium account address is
+  SHA256(credId); credId only exists after identity issuance + credential
+  deployment. Identity issuance via the mock testnet IP is an interactive
+  OAuth-style browser flow (wallet opens the IP page, user completes it,
+  result returns via redirect fragment) — it cannot be done headlessly from
+  this VM, and the chain's own IP record carries an empty URL. No bare-keypair
+  account creation exists on Concordium by design.
+- Blocker 2 — faucet API confirmed to exist (`PUT
+  https://wallet-proxy.testnet.concordium.com/v0/testnetGTUDrop/<address>`,
+  20,000 CCD, once per account, only before any incoming tx), but it needs an
+  existing account address; a malformed-address probe returned HTTP 400
+  `Malformed account address`. Nothing to claim against yet.
+- Blocker 3 — FIZZL fallback facilitator is NOT serving: the documented URL
+  `https://concordium-facilitator.onrender.com/` returns Express-style 404
+  on `/`, `/supported`, `/verify`, `/v1/supported`, `/api/supported`
+  (checked 7 Dec 2026 ~17:18 WIB; FIZZL's own site still links that URL).
+  Even if it worked, the buyer would still need a funded account.
+- Node connectivity note: the public testnet node IS reachable from this VM
+  (gRPC-web works once the client is built with an `https://` base URL —
+  `ConcordiumGRPCWebClient('https://grpc.testnet.concordium.com', 20000)`;
+  without the scheme the SDK defaults to plain http and fetch fails).
+  Identity providers fetched OK: testnet IP is id 0, "Concordium testnet IP".
+- Amounts needed once accounts exist: buyer 0.001 CCD (price) + small margin
+  (~0.01 CCD is ample); sponsor/facilitator ~1 CCD covers many demo fees
+  (faucet grants 20,000 CCD per account, so funding is trivial after creation);
+  seller needs only to exist (0 balance is fine).
+- Unblock options: (a) user creates 3 testnet accounts in the Concordium
+  Wallet (mock IP identity already exists on their wallet) + Request CCD for
+  each, then shares the 3 addresses (+ facilitator & buyer private keys via a
+  safe channel, never chat); (b) complete the identity issuance flow for the
+  3 generated keypairs and deploy credentials with the web-sdk.
+  No settlement tx hash exists — do NOT claim the x402 demo works live yet.
+
+## 2026-12-07 ~17:26 WIB — x402 payment SETTLED on-chain (wallet flow)
+- Seller live at localhost:4020: `GET /data` → 402, accepts exact/1000 microCCD/CCD, payTo seller `4qhY8EnmgYdW5czGB6pQd7kpnTKvPBSPw5rnXzAFGJWqwAjDw5`, extra {} (self-hosted facilitator unreachable → documented fallback).
+- Seller account verified on-chain before payment: exists, 20,000 CCD (faucet), nonce 1. Buyer `47HUuvy...` 19,952.045434 CCD, nonce 3.
+- Payment tx `1954526213b693ba0d0e7102ec7c47f0984dd8f14f9f2a0a7edab34cdbb91bf6` — **finalized** (block 3f46dd6f...): transfer, sender buyer, to seller, **amount 1000 microCCD = 0.001 CCD — exactly the 402's accepts**. Fee 5,322,686 microCCD (~5.32 CCD).
+- Note: buyer nonce went 3 → 6 and seller received +3,000 microCCD total — user sent the 0.001 CCD payment 3x (likely repeated taps). One payment already settles the 402; the extra 2x are overpayment, harmless on testnet. Buyer balance now ~19,936.07 CCD.
+- Honest scope: payment settled + verified against the 402 off-chain via node (amount/recipient/finalization). NOT exercised: data delivery via signed X-PAYMENT header (needs buyer private key in SDK buyer), facilitator-sponsored fees (needs sponsor private key; self-hosted facilitator never booted; FIZZL public facilitator checked dead 7 Des ~17:18 WIB, 404 all paths).
+- CCDScan: https://testnet.ccdscan.io/?dcount=1&dentity=transaction&dhash=1954526213b693ba0d0e7102ec7c47f0984dd8f14f9f2a0a7edab34cdbb91bf6
