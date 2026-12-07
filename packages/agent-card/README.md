@@ -32,11 +32,15 @@ order), then `JSON.stringify` with no whitespace. The pin is the SHA-256
 of those UTF-8 bytes — so the same card always pins identically,
 regardless of key order or formatting in the source file.
 
-## Current pin (example card, 7 Dec 2026)
+## Current pin (card with owner account, 7 Dec 2026)
 
 ```
-8d67b6cd7d227127a92bc4e96c17e01cc0eb36c9750d8e1f532ca9e1c2caf307
+e902f0f9c3fc3443192fbfb2dceb137d2d6d073dbc1dd3b53a2d754b872204d2
 ```
+
+Owner account: `47HUuvyQYwjhVHtLE4bwtLu3FsdwETMMJft3Xv1zwJrVyUV3YE` (testnet).
+Hosted at: `https://raw.githubusercontent.com/Zansky99/verified-vault/main/packages/agent-card/card.json`
+(file bytes = canonical bytes, so the raw-URL SHA-256 equals this pin — verified after push).
 
 **Honest status: registration is NOT complete.** The card's
 `verification.concordiumBadge.status` is `pending` — registering in the
